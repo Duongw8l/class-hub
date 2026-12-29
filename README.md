@@ -121,10 +121,14 @@ Giao diện tiếng Việt, số kiểu `6,5`. Thanh bên trái (thu gọn đư�
 | --- | --- | --- |
 | `/` | Mọi vai trò | Trang chủ theo vai trò: GVBM thấy lớp-môn đang dạy ("Bảng điểm", "Nhập điểm"); GVCN thấy thẻ lớp chủ nhiệm ("Dashboard lớp", nhập điểm danh, rèn luyện); BGH thấy các khối |
 | `/classes/{id}` | GVCN của lớp, BGH | Dashboard lớp: sĩ số, các mức học tập, nghỉ nhiều, bảng ĐTB các môn, học sinh cần quan tâm, nghỉ theo tháng, điều kiện lên lớp (cả năm) |
-| `/classes/{id}/subjects/{subject_id}` | GVBM đúng môn, GVCN, BGH | Bảng điểm môn: lưới đầu điểm, ĐTB, ô thiếu đầu điểm tô nổi, phân bố điểm |
+| `/classes/{id}/subjects/{subject_id}` | GVBM đúng môn, GVCN, BGH | Bảng điểm môn: lưới đầu điểm (sửa tay từng ô, D-115), ĐTB, ô thiếu đầu điểm tô nổi, phân bố điểm, lọc theo khoảng điểm, panel "Học sinh cần hỗ trợ" |
+| `/classes/{id}/subjects/{subject_id}/lessons` | GVBM đúng môn (ghi), GVCN, BGH (xem) | Điểm danh tiết học: sổ theo tiết, nhập tay hoặc từ tệp Excel dạng lưới (D-120, D-121) |
+| `/classes/{id}/attendance` | GVCN của lớp (sửa), BGH (xem) | Điểm danh ngày của lớp: lý do vắng, cử đi, đối chiếu với điểm danh tiết (D-120) |
+| `/classes/{id}/conduct` | GVCN của lớp (sửa), BGH (xem) | Rèn luyện của lớp: sửa tay từng em theo học kỳ, kèm lịch sử (D-119) |
 | `/classes/{id}/students/{student_id}` | GVCN, BGH (đầy đủ); GVBM (chỉ môn mình dạy) | Hồ sơ học sinh: điểm từng môn, học tập, rèn luyện, chuyên cần, phụ huynh (chỉ khi API trả về) |
-| `/grades/{level}` | BGH | So sánh các lớp trong khối, học kỳ I cạnh học kỳ II |
-| `/classes/{id}/import` | GVBM, GVCN | Nhập dữ liệu từ tệp (mục bên dưới) |
+| `/grades/{level}` | BGH | So sánh các lớp trong khối (mọi môn, học kỳ I cạnh học kỳ II), biểu đồ tỉ lệ toàn khối và theo lớp |
+| `/classes/{id}/import` | GVBM, GVCN | Nhập dữ liệu từ tệp hoặc ảnh (mục bên dưới) |
+| `/support` | GVBM, GVCN, BGH | Học sinh cần hỗ trợ: tổng hợp theo lớp–môn đang dạy, lọc theo mức (D-118) |
 | `/assistant` | GVBM, GVCN, BGH | Trợ lý AI (cùng khung chat với nút nổi "Hỏi Trợ lý AI" ở mọi màn hình); Admin không dùng |
 | `/reports` | GVBM, GVCN, BGH | Nhận xét & báo cáo do AI viết: sinh cả lớp (chạy nền, có tiến độ), sửa từng em, duyệt, xuất PDF (mục "Nhận xét và báo cáo"); Admin không dùng |
 | `/admin/regulations` | Admin | Quản lý văn bản quy định: danh sách, tải lên, đánh dấu hết hiệu lực / bật lại, thử tìm (mục "Văn bản quy định") |
@@ -139,8 +143,8 @@ Id lớp và học sinh xem ở mục tài khoản dev (lớp 11A2 có id 5, mô
 
 Chức năng của Admin (D-096 đến D-101). **Admin không xem điểm hay danh sách học sinh** (D-039): các màn hình chỉ có số đếm (sĩ số, số môn đã phân công), và gỡ học sinh theo mã gõ vào.
 
-- **Tài khoản**: không xoá, chỉ **khoá** (tài khoản bị khoá không đăng nhập được và phiên đang mở bị từ chối ở yêu cầu kế tiếp). Tạo mới hoặc đặt lại mật khẩu thì hệ thống sinh mật khẩu tạm 12 ký tự, **chỉ hiện một lần** (không lưu bản đọc được, không ghi nhật ký); người dùng tự đổi ở menu người dùng. Admin không tự khoá hay hạ quyền chính mình, nên luôn còn ít nhất một Admin; giáo viên còn chủ nhiệm hoặc phân công thì chưa đổi sang vai trò khác được.
-- **Năm học và lớp**: chỉ **một năm học** (code hiện không có "năm hiện hành", D-098). Tên lớp bắt đầu bằng số khối (ví dụ `11A9`); mỗi giáo viên chỉ chủ nhiệm một lớp; chỉ xoá được lớp chưa có học sinh và phân công. Đổi ngày năm học bị từ chối nếu có điểm danh nằm ngoài khoảng mới.
+- **Tài khoản**: không xoá, chỉ **khoá** (tài khoản bị khoá không đăng nhập được và phiên đang mở bị từ chối ở yêu cầu kế tiếp). Tạo mới hoặc đặt lại mật khẩu thì hệ thống sinh mật khẩu tạm 12 ký tự, **chỉ hiện một lần** (không lưu bản đọc được, không ghi nhật ký); đăng nhập bằng mật khẩu tạm chỉ thấy màn hình bắt đặt mật khẩu mới, mọi API khác trả 403 tới khi đổi xong (D-114). Admin không tự khoá hay hạ quyền chính mình, nên luôn còn ít nhất một Admin; giáo viên còn chủ nhiệm hoặc phân công thì chưa đổi sang vai trò khác được.
+- **Năm học và lớp**: **nhiều năm học, một năm hiện hành** (D-113); ô **Năm học** trên thanh trên cùng để xem lại năm cũ, mỗi năm xem theo đúng phân quyền của năm đó (lớp đã chủ nhiệm/dạy, năm cũ vẫn sửa được). Tạo năm mới có thể chép lớp từ năm trước và cho học sinh lên lớp. Tên lớp bắt đầu bằng số khối (ví dụ `11A9`); mỗi giáo viên chỉ chủ nhiệm một lớp; chỉ xoá được lớp chưa có học sinh và phân công. Đổi ngày năm học bị từ chối nếu có điểm danh nằm ngoài khoảng mới.
 - **Phân công**: môn của lớp chính là các dòng phân công, nên lớp mới tạo phải được phân công thì giáo viên bộ môn mới nhập được điểm. Gỡ phân công bị từ chối khi lớp đã có điểm môn đó (chỉ đổi giáo viên).
 - **Nhập danh sách học sinh** (`kind=roster`, chỉ Admin): cột `Mã HS`, `Họ và tên` bắt buộc; `Ngày sinh`, `Họ tên phụ huynh`, `Số điện thoại` tuỳ chọn. Mã đã có trong lớp thì cập nhật theo tệp (ô trống không xoá thông tin cũ); học sinh đang ở lớp khác thì báo lỗi. Bản xem trước **không hiện thông tin cũ**. Tệp mẫu: `data/samples/danh-sach-hoc-sinh-11a9.xlsx` (tạo lớp 11A9 trước).
 - **Thử nhanh**: đăng nhập `admin@example.com`, vào "Năm học & lớp", thêm lớp `11A9` với một giáo viên chưa chủ nhiệm lớp nào (tạo ở "Tài khoản" trước), "Quản lý" lớp đó, gán Toán hoặc sao chép phân công từ 11A1, rồi nhập tệp mẫu. API: Swagger `/api/docs`, nhóm `admin`. Dọn dữ liệu thử bằng `make seed`.
@@ -176,6 +180,7 @@ Giai đoạn 9 (D-102 đến D-109): AI viết **bản nháp**, giáo viên đ�
 | Phiếu liên lạc | GVCN của lớp | Như học bạ, thêm lời gửi phụ huynh, bảng điểm; xuất PDF có tên trường, lớp, học kỳ |
 | Báo cáo lớp | GVCN của lớp hoặc BGH | Số liệu tổng hợp của lớp, không nêu tên học sinh |
 | Báo cáo khối | BGH | So sánh các lớp trong khối |
+| Gợi ý điều chỉnh kế hoạch dạy học | GVBM dạy đúng lớp-môn | Gợi ý từ số liệu điểm của một lớp-môn, không nêu tên học sinh (D-118, cũng sinh ngay ở trang "Học sinh cần hỗ trợ") |
 
 - **Sinh cả lớp** chạy nền: bấm "Sinh nhận xét cả lớp", đóng trang cũng được. Mỗi lần gọi AI viết tối đa 5 em để tiết kiệm yêu cầu (gói Gemini miễn phí chỉ 20 yêu cầu mỗi ngày mỗi mô hình; đo thật: 40 em trong khoảng 74 giây, khoảng 13 yêu cầu). Hết hạn mức giữa chừng thì dừng, giữ phần đã viết; bấm "Tiếp tục" để viết phần còn thiếu.
 - **Kiểm tự động trước khi lưu nháp:** mọi con số phải có trong dữ liệu hệ thống; không có từ gắn nhãn tiêu cực, so sánh với bạn khác hay nhắc hoàn cảnh gia đình ([backend/app/reports/banned_words.txt](backend/app/reports/banned_words.txt), nhà trường bổ sung dần); không có tên hay mã học sinh. Không đạt thì AI viết lại tối đa 2 lần, vẫn không đạt thì để trống cho giáo viên tự viết ("Cần tự viết"). Văn bản giáo viên sửa không bị chặn nhưng hiện cảnh báo nếu có vấn đề.
@@ -194,6 +199,8 @@ Giai đoạn 4: giáo viên nhập tệp `.xlsx` hoặc `.csv` (UTF-8) xuất t�
 - **Kịch bản demo "GVCN nhập tệp điểm danh tháng mới":** `make seed SEED_ARGS="--hold-out 2027-03"`, đăng nhập `gvcn.11a2@example.com`, nhập `diem-danh-11a2-2027-03.csv` cho lớp 11A2: 920 dòng mới, số buổi nghỉ của em An (`HS1102001`) từ 34 lên 38. Chạy `make seed` không tham số để về dữ liệu đầy đủ.
 - Tệp tối đa 5 MB, 20.000 dòng, 60 cột. Giới hạn dung lượng thật khi triển khai cần đặt thêm ở reverse proxy (Giai đoạn 11).
 - **Nhập điểm từ ảnh chụp sổ điểm (AI đọc, D-122):** ở loại Điểm, bấm "Từ ảnh chụp sổ điểm (AI đọc)", chọn ảnh, kéo chuột khoanh vùng chỉ gồm các cột điểm (và cột STT nếu nằm liền; **không khoanh cột họ tên**), chọn các cột có trong vùng rồi gửi. Chỉ vùng khoanh được gửi cho AI; AI chép số, hệ thống ghép STT với danh sách lớp (theo mã HS) và hiện bản xem trước như nhập tệp, kèm các ô AI không chắc chắn. Nút "Tải phiếu ghi điểm có STT để in" cho tờ giấy có cột STT sát cột điểm. Cần `LLM_PROVIDER` (Ollama: đặt thêm `LLM_VISION_MODEL`, ví dụ `qwen2.5vl:7b`). API: `POST /api/v1/classes/{id}/import/assessments/image`.
+- **Nhập điểm danh tiết từ tệp Excel dạng lưới (D-121):** loại **Điểm danh tiết** (GVBM chọn môn): mỗi em một dòng, mỗi tiết một cột kiểu "05/10 Tiết 2" (ô trống / P / K / M); có hướng dẫn và tệp mẫu riêng, cũng nhập được ngay từ trang Điểm danh tiết học (`/classes/{id}/subjects/{subject_id}/lessons`).
+- **Sửa tay có lịch sử:** điểm (D-115, nút "Sửa" ở Bảng điểm, do GVBM đúng lớp-môn), rèn luyện (D-119, trang `/classes/{id}/conduct`) và điểm danh ngày (D-120, trang `/classes/{id}/attendance`, cả hai do GVCN của lớp) đều sửa trực tiếp trên giao diện ngoài nhập tệp, luôn bắt chọn lý do và lưu lịch sử; BGH (và GVCN với điểm) chỉ xem lịch sử, không sửa được.
 
 ## Test có PostgreSQL thật
 
