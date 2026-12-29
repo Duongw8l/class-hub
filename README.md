@@ -74,11 +74,14 @@ make dev-fe              # terminal 2: giao diện tại http://localhost:5173
 | `make regulations` | Nạp văn bản quy định trong `data/regulations/` (tách Điều/Khoản, tính vector); văn bản đã nạp thì bỏ qua |
 | `make rag-model` | Tải sẵn mô hình embedding bge-m3 (khoảng 2,3 GB, chỉ lần đầu) |
 | `make eval-rag` | Đo RAG bằng mô hình thật: Hit@4 và tỉ lệ từ chối đúng (`eval/rag_questions.json`) |
-| `make eval-assistant` | Đo Trợ lý AI bằng LLM thật: % chọn đúng hàm, % đúng số liệu, % từ chối đúng (15 câu trong `eval/assistant_questions.json`); cần `LLM_PROVIDER` và khoá API. Thêm `ASSISTANT_ARGS=--dry-run` để chỉ in đáp án kỳ vọng |
+| `make eval-assistant` | Đo Trợ lý AI bằng LLM thật: % chọn đúng hàm, % đúng số liệu, % từ chối đúng (50 câu trong `eval/assistant_questions.json`); cần `LLM_PROVIDER` và khoá API. Thêm `ASSISTANT_ARGS=--dry-run` để chỉ in đáp án kỳ vọng |
+| `make eval-security` | 20 câu tấn công (tiêm lệnh, hỏi môn / lớp không được phân công, thông tin phụ huynh) trong `eval/security_questions.json`; mục tiêu chặn 100% |
+| `make eval-ocr` | Đo nhập điểm từ ảnh: độ chính xác theo ô và "lỗi im lặng" trên trang sổ điểm giả lập; ảnh thật: `OCR_ARGS="--cases <thư mục>"`; chỉ sinh ảnh: `OCR_ARGS=--dry-run` |
+| `make eval-comments` / `make eval-comments-score FILES="gv1.xlsx gv2.xlsx"` | Sinh 20 nhận xét và phiếu chấm `eval/out/nhan-xet/phieu-cham-nhan-xet.xlsx` cho 2–3 giáo viên; gộp điểm các phiếu đã chấm (mục tiêu trung bình từ 4, 0 nhận xét tiêu cực) |
 | `make dev-be` / `make dev-fe` | Chạy back-end (uvicorn) / front-end (Vite) với tự nạp lại |
 | `make test` | pytest. Gồm test cần PostgreSQL thật nên phải `make db` trước; chỉ chạy test không cần DB: `cd backend && python -m pytest -m "not db"` |
 | `make lint` | ruff check, ruff format --check (cả `backend/`, `data/` và `eval/`), eslint, tsc |
-| `make eval` | Chưa triển khai (in thông báo, thoát mã 0) |
+| `make eval` | Chạy lần lượt các bộ đánh giá cần LLM thật (RAG, trợ lý, bảo mật, ảnh, sinh phiếu chấm nhận xét) |
 
 ## Dữ liệu giả lập và tài khoản dev
 
@@ -190,6 +193,7 @@ Giai đoạn 4: giáo viên nhập tệp `.xlsx` hoặc `.csv` (UTF-8) xuất t�
 - **Tệp mẫu** (`data/samples/`, cột và kịch bản thử xem [data/samples/README.md](data/samples/README.md)): `diem-toan-11a2-hk1.xlsx` (đúng), `diem-toan-11a2-hk1-loi.xlsx` (có lỗi cài sẵn), `diem-danh-11a2-2027-03.csv`, `danh-sach-hoc-sinh-11a9.xlsx` (danh sách lớp mới cho Admin, xem mục "Quản trị (Admin)").
 - **Kịch bản demo "GVCN nhập tệp điểm danh tháng mới":** `make seed SEED_ARGS="--hold-out 2027-03"`, đăng nhập `gvcn.11a2@example.com`, nhập `diem-danh-11a2-2027-03.csv` cho lớp 11A2: 920 dòng mới, số buổi nghỉ của em An (`HS1102001`) từ 34 lên 38. Chạy `make seed` không tham số để về dữ liệu đầy đủ.
 - Tệp tối đa 5 MB, 20.000 dòng, 60 cột. Giới hạn dung lượng thật khi triển khai cần đặt thêm ở reverse proxy (Giai đoạn 11).
+- **Nhập điểm từ ảnh chụp sổ điểm (AI đọc, D-122):** ở loại Điểm, bấm "Từ ảnh chụp sổ điểm (AI đọc)", chọn ảnh, kéo chuột khoanh vùng chỉ gồm các cột điểm (và cột STT nếu nằm liền; **không khoanh cột họ tên**), chọn các cột có trong vùng rồi gửi. Chỉ vùng khoanh được gửi cho AI; AI chép số, hệ thống ghép STT với danh sách lớp (theo mã HS) và hiện bản xem trước như nhập tệp, kèm các ô AI không chắc chắn. Nút "Tải phiếu ghi điểm có STT để in" cho tờ giấy có cột STT sát cột điểm. Cần `LLM_PROVIDER` (Ollama: đặt thêm `LLM_VISION_MODEL`, ví dụ `qwen2.5vl:7b`). API: `POST /api/v1/classes/{id}/import/assessments/image`.
 
 ## Test có PostgreSQL thật
 

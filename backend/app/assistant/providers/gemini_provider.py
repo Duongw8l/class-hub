@@ -85,7 +85,12 @@ def to_gemini_contents(messages: Sequence[Message]) -> tuple[str, list[types.Con
         if message.role == "system":
             system_parts.append(message.content)
         elif message.role == "user":
-            contents.append(types.Content(role="user", parts=[types.Part(text=message.content)]))
+            user_parts = [
+                types.Part.from_bytes(data=image.data, mime_type=image.media_type)
+                for image in message.images
+            ]
+            user_parts.append(types.Part(text=message.content))
+            contents.append(types.Content(role="user", parts=user_parts))
         elif message.role == "assistant":
             if message.raw is not None:
                 contents.append(message.raw)

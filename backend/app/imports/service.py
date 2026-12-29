@@ -79,6 +79,10 @@ class PreviewRequest:
     mapping_name: str | None = None
     save_mapping_as: str | None = None
     allow_partial: bool = False
+    # Bảng đã dựng sẵn thay cho tệp (nhập điểm từ ảnh, D-122): bỏ qua bước đọc tệp, mọi bước kiểm
+    # sau đó giữ nguyên. `extra_notes` là lời báo của bước dựng bảng, hiện đầu bản xem trước.
+    grid: Sequence[Sequence[str]] | None = None
+    extra_notes: tuple[str, ...] = ()
 
 
 def purge_expired(session: Session) -> None:
@@ -219,7 +223,11 @@ def create_preview(session: Session, user: User, request: PreviewRequest) -> Pre
     Ném ImportFileError (parsing.py) khi tệp không đọc được; người gọi đổi thành HTTP.
     """
     purge_expired(session)
-    grid = read_grid(request.filename, request.data)
+    grid = (
+        [list(row) for row in request.grid]
+        if request.grid is not None
+        else read_grid(request.filename, request.data)
+    )
 
     is_comment = (
         request.subject is not None and request.subject.assessment_type is AssessmentType.COMMENT
@@ -234,7 +242,7 @@ def create_preview(session: Session, user: User, request: PreviewRequest) -> Pre
         allow_partial=request.allow_partial,
     )
 
-    notes: list[str] = []
+    notes: list[str] = list(request.extra_notes)
     template = None
     if request.mapping_name:
         template = templates.get_template(session, user.id, request.kind, request.mapping_name)

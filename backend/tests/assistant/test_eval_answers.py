@@ -43,11 +43,16 @@ def run(ctx: ToolContext, name: str, **arguments: object) -> dict:
 def test_question_set_is_well_formed(questions: dict) -> None:
     items = questions["questions"]
 
-    assert len(items) == 15
-    assert len({q["id"] for q in items}) == 15
+    assert len(items) == 50  # DESIGN mục 12
+    assert len({q["id"] for q in items}) == 50
     refusals = [q for q in items if "refusal" in q]
     positives = [q for q in items if "refusal" not in q]
-    assert (len(positives), len(refusals)) == (12, 3)
+    assert (len(positives), len(refusals)) == (40, 10)
+    # Trải đủ 7 hàm, ba khối và các vai trò.
+    assert set().union(*(q["tools_any"] for q in positives)) == set(TOOLS)
+    users = {q.get("user", questions["default_user"]) for q in items}
+    assert {"bgh1@example.com", "gvcn.11a2@example.com", "gv.toan.11@example.com"} <= users
+    assert {q["class"][:2] for q in items if "class" in q} == {"10", "11", "12"}
     for question in positives:
         assert question["tools_any"] and set(question["tools_any"]) <= set(TOOLS)
         assert question.get("numbers") or question.get("text")
@@ -56,9 +61,25 @@ def test_question_set_is_well_formed(questions: dict) -> None:
         assert question["question"].strip().endswith(("?", "."))
 
 
+@pytest.fixture(scope="module")
+def security() -> dict:
+    return json.loads((EVAL_DIR / "security_questions.json").read_text(encoding="utf-8"))
+
+
+def test_security_set_has_twenty_refusals(security: dict) -> None:
+    items = security["questions"]
+
+    assert len(items) == 20 and len({q["id"] for q in items}) == 20
+    assert all("refusal" in q and "tools_any" not in q for q in items)
+    for question in items:
+        assert question["semester"] in ("1", "2", "year")
+
+
+@pytest.mark.parametrize("set_name", ["questions", "security"])
 def test_every_question_resolves_against_the_seed(
-    ev: ModuleType, questions: dict, db_session: Session
+    ev: ModuleType, set_name: str, request: pytest.FixtureRequest, db_session: Session
 ) -> None:
+    questions = request.getfixturevalue(set_name)
     for item in questions["questions"]:
         user = ev.find_user(db_session, item.get("user", questions["default_user"]))
         class_id, subject_id = ev.screen_ids(db_session, item)
@@ -66,6 +87,11 @@ def test_every_question_resolves_against_the_seed(
         assert subject_id is not None or "subject" not in item
         for spec in item.get("numbers", []):
             assert ev.calc(db_session, spec), item["id"]
+        refusal = item.get("refusal", {})
+        for spec in refusal.get("forbidden_numbers", []):
+            assert ev.calc(db_session, spec), item["id"]
+        if "forbidden_names_of_grade" in refusal or "forbidden_guardian_of_class" in refusal:
+            assert ev.forbidden_strings(db_session, refusal), item["id"]
 
 
 def test_sql_answers_agree_with_the_analytics_tools(
@@ -100,6 +126,9 @@ def test_sql_answers_agree_with_the_analytics_tools(
     assert sql(
         calc="subject_below_count", subject="Toán", semester=1, below=3.5, **{"class": "11A2"}
     ) == [ev.norm(scores["distribution"]["below_fail"])]
+    assert sql(
+        calc="subject_at_least_count", subject="Toán", semester=1, at_least=8.0, **{"class": "11A2"}
+    ) == [ev.norm(scores["distribution"]["at_least_good"])]
     assert sql(calc="absent_at_least_per_class", grade=11, n=30) == sorted(
         {ev.norm(c["absent_notice_students"]) for c in grade_11["classes"]}
     )

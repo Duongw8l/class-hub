@@ -23,6 +23,10 @@ def to_ollama_messages(messages: Sequence[Message]) -> list[dict[str, Any]]:
                 {"function": {"name": call.name, "arguments": call.arguments}}
                 for call in message.tool_calls
             ]
+        if message.role == "user" and message.images:
+            # Ollama nhận ảnh dạng byte trong khoá "images"; mô hình phải đọc được ảnh (ví dụ
+            # qwen2.5vl, llama3.2-vision), đặt bằng LLM_VISION_MODEL.
+            entry["images"] = [image.data for image in message.images]
         if message.role == "tool" and message.tool_name:
             entry["tool_name"] = message.tool_name
         result.append(entry)

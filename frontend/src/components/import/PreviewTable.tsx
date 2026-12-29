@@ -37,12 +37,15 @@ const ROW_TONES = {
 interface PreviewTableProps {
   rows: PreviewRow[]
   fields: ImportField[]
+  // Nhập từ ảnh (D-122): dòng của STT n là dòng n + 1 của bảng dựng lại, nên hiện cột STT cho khớp
+  // với sổ giấy thay vì số dòng.
+  showStt?: boolean
 }
 
 // Các trường hiển thị thành cột (mã học sinh và họ tên đã có cột riêng).
 const IDENTITY_FIELDS = new Set(['student_code', 'full_name'])
 
-export function PreviewTable({ rows, fields }: PreviewTableProps) {
+export function PreviewTable({ rows, fields, showStt = false }: PreviewTableProps) {
   const valueFields = fields.filter((field) => !IDENTITY_FIELDS.has(field.name))
 
   return (
@@ -51,7 +54,7 @@ export function PreviewTable({ rows, fields }: PreviewTableProps) {
         <thead>
           <tr>
             <th scope="col" className="px-3 py-2 font-medium">
-              Dòng
+              {showStt ? 'STT' : 'Dòng'}
             </th>
             <th scope="col" className="px-3 py-2 font-medium">
               Mã HS
@@ -77,7 +80,7 @@ export function PreviewTable({ rows, fields }: PreviewTableProps) {
             const badColumns = new Set(row.messages.map((message) => message.column))
             return (
               <tr key={row.line} className={ROW_TONES[row.status]}>
-                <td className="px-3 py-2 text-slate-500">{row.line}</td>
+                <td className="px-3 py-2 text-slate-500">{showStt ? row.line - 1 : row.line}</td>
                 <td className="px-3 py-2 font-mono">{row.student_code || '—'}</td>
                 <td className="px-3 py-2">{row.full_name ?? '—'}</td>
                 {valueFields.map((field) => {

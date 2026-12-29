@@ -36,6 +36,14 @@ class ToolSpec:
 
 
 @dataclass(frozen=True)
+class ImageInput:
+    """Một ảnh gửi kèm tin nhắn người dùng (nhập điểm từ ảnh, D-122). `data` là byte đã mã hoá."""
+
+    media_type: Literal["image/png", "image/jpeg"]
+    data: bytes = field(repr=False)
+
+
+@dataclass(frozen=True)
 class Message:
     role: Role
     content: str = ""
@@ -45,6 +53,9 @@ class Message:
     # Dữ liệu gốc của nhà cung cấp để gửi lại nguyên vẹn (Gemini bắt giữ "chữ ký suy nghĩ" của lượt
     # trả lời có gọi hàm). Mã chung không đọc trường này.
     raw: Any = field(default=None, compare=False, repr=False)
+    # Chỉ role "user": ảnh gửi kèm (mô hình đọc ảnh, D-122). Đặt trước phần chữ khi gửi đi. Để cuối
+    # để không đổi thứ tự tham số vị trí của các trường cũ.
+    images: tuple[ImageInput, ...] = field(default=(), repr=False)
 
 
 @dataclass(frozen=True)

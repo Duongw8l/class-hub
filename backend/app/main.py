@@ -13,6 +13,7 @@ from app.core.config import get_settings
 from app.core.health import router as health_router
 from app.imports.conduct_router import router as conduct_router
 from app.imports.manual_router import router as manual_scores_router
+from app.imports.ocr_router import router as ocr_router
 from app.imports.router import router as imports_router
 from app.rag.router import router as rag_router
 from app.reports.router import router as reports_router
@@ -43,6 +44,7 @@ def create_app() -> FastAPI:
     app.include_router(admin_classes_router, prefix=API_PREFIX)
     app.include_router(analytics_router, prefix=API_PREFIX)
     app.include_router(imports_router, prefix=API_PREFIX)
+    app.include_router(ocr_router, prefix=API_PREFIX)
     app.include_router(manual_scores_router, prefix=API_PREFIX)
     app.include_router(conduct_router, prefix=API_PREFIX)
     app.include_router(attendance_router, prefix=API_PREFIX)

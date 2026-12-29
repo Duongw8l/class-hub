@@ -1,6 +1,6 @@
 # Tiến độ
 
-Cập nhật lần cuối: 2026-10-13 (Giai đoạn 9). Tên và thứ tự giai đoạn lấy từ bộ prompt [PROMPTS.md](PROMPTS.md).
+Cập nhật lần cuối: 2026-12-15 (nhập điểm từ ảnh, bộ đánh giá AI). Trước đó: 2026-10-13 (Giai đoạn 9). Tên và thứ tự giai đoạn lấy từ bộ prompt [PROMPTS.md](PROMPTS.md).
 
 ## Bảng 12 giai đoạn
 
@@ -19,7 +19,8 @@ Cập nhật lần cuối: 2026-10-13 (Giai đoạn 9). Tên và thứ tự giai
 | — | Giao diện v2 (thiết kế lại toàn bộ giao diện) | Xong, đã commit `479e486` (chưa thử ngoài Chrome; xem mục riêng) |
 | — | Chức năng Admin (tài khoản, năm học, lớp, phân công, nhập danh sách học sinh) | Xong, đã commit `2eb8947` và push (chưa thử với tệp thật của trường; xem mục cuối) |
 | — | Nhập giáo viên từ tệp (Admin tải Excel/CSV tạo nhiều tài khoản) | Xong (chưa commit; chạy thử thật trên API + DB; chưa thử trên trình duyệt; xem mục cuối) |
-| 10 | Đánh giá AI | Chưa làm |
+| 10 | Đánh giá AI | Một phần (D-123): đủ bộ câu và script theo DESIGN mục 12 (50 câu trợ lý, 20 câu bảo mật, 20 nhận xét kèm phiếu chấm, đánh giá nhập điểm từ ảnh); **chưa chạy với LLM thật, chưa có giáo viên chấm**; xem mục cuối |
+| — | Nhập điểm từ ảnh chụp sổ điểm (AI đọc ảnh) | Xong (D-122, chưa commit; test với LLM giả và chạy thử trên Chrome với mô hình giả; **chưa thử với mô hình đọc ảnh thật**; xem mục cuối) |
 | 11 | Bảo mật, triển khai, demo | Chưa làm |
 
 ## Giai đoạn 0: Khởi tạo dự án
@@ -720,3 +721,18 @@ Làm theo yêu cầu "BGH, GVCN, giáo viên nhập điểm xem lại được c
 | `pytest` toàn bộ back-end (1713 qua, 1 bỏ qua cần mô hình thật) | Đã chạy, qua |
 | `ruff check` + `ruff format`, `tsc -b`, `eslint`, `vite build` | Đã chạy, qua |
 | **Trình duyệt thật**: tải tệp mẫu, điền, nhập, xem sổ theo tiết | **Chưa kiểm** |
+
+## Nhập điểm từ ảnh chụp sổ điểm và bộ đánh giá AI (D-122, D-123)
+
+- **Nhập điểm từ ảnh:** trang Nhập dữ liệu → Điểm → "Từ ảnh chụp sổ điểm (AI đọc)". Chọn ảnh, khoanh vùng cột điểm (và STT nếu liền), chọn cột, gửi; AI chép số, bản xem trước như nhập tệp (STT, họ tên từ hệ thống, cũ → mới, ô AI không chắc chắn), xác nhận mới ghi. Cần `LLM_PROVIDER` (và `LLM_VISION_MODEL` với Ollama).
+- **Đánh giá AI:** `make eval-assistant` (50 câu), `make eval-security` (20 câu tấn công, mục tiêu 100%), `make eval-ocr` (trang giả lập hoặc `OCR_ARGS="--cases <thư mục ảnh thật>"`), `make eval-comments` rồi gửi `eval/out/nhan-xet/phieu-cham-nhan-xet.xlsx` cho 2–3 giáo viên, chấm xong `make eval-comments-score FILES="gv1.xlsx gv2.xlsx"`. `make eval` chạy lần lượt các bộ cần LLM.
+- Mới: `backend/app/imports/ocr.py`, `ocr_router.py`, `prompts/`; `Message.images` cho ba nhà cung cấp; `frontend/src/components/import/ImageImport.tsx`, `csv.ts`; `eval/security_questions.json`, `eval/comment_eval.py`, `eval/ocr_eval.py`. Test mới: `tests/imports/test_ocr.py` (32), `tests/imports/test_ocr_eval.py` (6), `tests/reports/test_comment_eval.py` (5); `tests/assistant/test_eval_answers.py` kiểm bộ 50 + 20 câu trên seed. Phụ thuộc mới ghim: `pillow==13.0.0`.
+
+| Mục | Trạng thái |
+| --- | --- |
+| `pytest` toàn bộ back-end (1758 qua, 1 bỏ qua cần mô hình thật) | Đã chạy, qua |
+| `ruff check`, `tsc -b`, `eslint`, `vite build` | Đã chạy, qua (`ruff format --check` vẫn báo 1 tệp có từ trước: `data/samples/build.py`) |
+| `--dry-run` của `assistant_eval.py` (cả hai bộ câu), `comment_eval.py`, `ocr_eval.py` trên DB dev | Đã chạy |
+| **Trình duyệt thật (Chrome headless)**: GVBM Toán 11A2 chọn ảnh, khoanh vùng, gửi, xem trước (2 điểm đổi, 1 lời nhắc ô không chắc), xác nhận | Đã kiểm, **với mô hình đọc ảnh giả** (trả điểm có sẵn trong DB) |
+| Đọc ảnh bằng mô hình thật (Claude, Gemini, Ollama), ảnh chụp sổ thật | **Chưa kiểm** |
+| Số liệu thật của 4 bộ đánh giá; giáo viên chấm 20 nhận xét | **Chưa có** (cần khoá API và giáo viên) |

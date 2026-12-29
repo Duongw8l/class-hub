@@ -6,8 +6,13 @@ from app.assistant.llm import LLMNotConfigured, LLMProvider
 from app.core.config import Settings, get_settings
 
 
-def build_provider(settings: Settings) -> LLMProvider:
-    """Dựng nhà cung cấp theo cấu hình; thiếu thông tin thì ném `LLMNotConfigured`."""
+def build_provider(settings: Settings, *, vision: bool = False) -> LLMProvider:
+    """Dựng nhà cung cấp theo cấu hình; thiếu thông tin thì ném `LLMNotConfigured`.
+
+    `vision=True`: mô hình dùng để đọc ảnh (D-122); LLM_VISION_MODEL nếu đặt, không thì LLM_MODEL.
+    """
+    if vision and settings.llm_vision_model:
+        settings = settings.model_copy(update={"llm_model": settings.llm_vision_model})
     if settings.llm_provider == "anthropic":
         from app.assistant.providers.anthropic_provider import AnthropicProvider
 
@@ -36,3 +41,9 @@ def build_provider(settings: Settings) -> LLMProvider:
 @lru_cache
 def get_llm_provider() -> LLMProvider:
     return build_provider(get_settings())
+
+
+@lru_cache
+def get_vision_provider() -> LLMProvider:
+    """Nhà cung cấp cho nhập điểm từ ảnh (D-122)."""
+    return build_provider(get_settings(), vision=True)

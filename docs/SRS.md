@@ -50,7 +50,7 @@ Mục 2 mô tả tổng quát sản phẩm và ràng buộc. Mục 3 là mô hì
 
 ### 2.1 Bối cảnh sản phẩm
 
-Hệ thống ba tầng chạy bằng Docker Compose: front-end React, back-end FastAPI, PostgreSQL 16 + pgvector. LLM là dịch vụ bên ngoài (Anthropic, Gemini) hoặc chạy nội bộ (Ollama), chỉ được gọi từ hai module: Trợ lý AI và Nhận xét & báo cáo.
+Hệ thống ba tầng chạy bằng Docker Compose: front-end React, back-end FastAPI, PostgreSQL 16 + pgvector. LLM là dịch vụ bên ngoài (Anthropic, Gemini) hoặc chạy nội bộ (Ollama), chỉ được gọi từ ba chỗ: Trợ lý AI, Nhận xét & báo cáo, và nhập điểm từ ảnh (mô hình đọc ảnh chép chữ số, D-122).
 
 | Module back-end | Trách nhiệm |
 | --- | --- |
@@ -404,6 +404,7 @@ Trong sơ đồ tổng quát, "Giáo viên" đại diện cho cả GVBM và GVCN
 | FR-IMP-05 | Quy tắc dòng: điểm 0–10, tối đa 1 chữ số thập phân (không tự làm tròn), nhận `7,5` và `7.5`; thiếu đầu điểm là lỗi (tuỳ chọn "cho phép nhập dở" đổi thành cảnh báo); mã không thuộc lớp hoặc trùng là lỗi; họ tên lệch là cảnh báo. | ✅ | D-061 |
 | FR-IMP-06 | Xác nhận ghi trong một transaction (upsert, ô trống không xoá, nhập lại không nhân đôi), chỉ người tạo được xác nhận, kiểm lại quyền; ghi xong chạy lại cảnh báo sớm của lớp. | ✅ | D-059, D-060, D-063, D-074 |
 | FR-IMP-07 | Quyền ghi: điểm chỉ GVBM đúng lớp–môn; điểm danh và rèn luyện chỉ GVCN; BGH, Admin không nhập. Kiểm quyền trước khi đọc tệp. | ✅ | D-058 |
+| FR-IMP-08 | Nhập điểm từ ảnh chụp sổ điểm (môn tính điểm): giáo viên khoanh vùng cột điểm (và STT nếu liền); máy chủ xoay, cắt, bỏ siêu dữ liệu, chỉ gửi vùng khoanh cho mô hình đọc ảnh; kết quả dựng lại thành bảng và đi đúng FR-IMP-04…07 (xem trước, kiểm, xác nhận). STT ghép theo thứ tự danh sách lớp (mã HS); ô AI không chắc chắn được nêu ở đầu bản xem trước. Ảnh tối đa 10 MB; 6 lần mỗi phút mỗi tài khoản. | ✅ | D-122 |
 
 ### 4.5 Sửa và nhập tay điểm
 
@@ -585,7 +586,7 @@ Swagger tự sinh tại `/docs` (tắt khi `APP_ENV=production`).
 | Người dùng | `GET /me/assignments?school_year_id=`, `GET /school-years` |
 | Lớp | `GET /classes/{id}/students` |
 | Analytics | `GET /classes/{id}/dashboard?semester=`, `GET /classes/{id}/subjects/{sid}/scores?semester=`, `GET /classes/{id}/students/{sid}/profile`, `GET /grades/{level}/overview?semester=&school_year_id=` |
-| Nhập tệp | `POST /classes/{id}/import/{kind}` (`assessments`, `attendance`, `conduct`, `roster`), `POST /imports/{job_id}/confirm`, `GET /imports/mappings` |
+| Nhập tệp | `POST /classes/{id}/import/{kind}` (`assessments`, `attendance`, `conduct`, `roster`), `POST /classes/{id}/import/assessments/image` (ảnh sổ điểm, D-122), `POST /imports/{job_id}/confirm`, `GET /imports/mappings` |
 | Sửa tay điểm | `GET` / `PUT /classes/{id}/subjects/{sid}/students/{stid}/scores` |
 | Cảnh báo | `GET /classes/{id}/alerts`, `GET /alerts?level=&school_year_id=`, `PATCH /alerts/{id}` |
 | Văn bản quy định | `GET /regulations/search`, `GET` / `POST /admin/regulations`, `PATCH /admin/regulations/{id}` |
@@ -601,6 +602,7 @@ Quy ước mã lỗi: 401 chưa đăng nhập; 403 không có quyền (hoặc đ
 | Dịch vụ | Cấu hình | Ghi chú |
 | --- | --- | --- |
 | LLM | `LLM_PROVIDER`, `LLM_API_KEY`, `LLM_MODEL`, `OLLAMA_URL`, `LLM_TIMEOUT_SECONDS` | Anthropic (mặc định `claude-sonnet-5-5`), Gemini (mặc định `gemini-flash-latest`; DB dev đang dùng `gemini-flash-lite-latest`), Ollama (mô hình 7–8B có gọi hàm) |
+| Mô hình đọc ảnh (nhập điểm từ ảnh) | `LLM_VISION_MODEL` (trống thì dùng `LLM_MODEL`), `OCR_RATE_PER_MINUTE` | Cùng nhà cung cấp với LLM; Ollama cần mô hình đọc ảnh (ví dụ `qwen2.5vl:7b`). Chỉ nhận vùng ảnh đã khoanh (D-122) |
 | Mô hình embedding | `EMBEDDING_MODEL` (mặc định `BAAI/bge-m3`) | Tải một lần vào volume `hf_cache` |
 
 ---
@@ -648,7 +650,8 @@ Phần vượt DESIGN đã làm theo yêu cầu: nhiều năm học (D-113), nh�
 
 | Mục | Mô tả |
 | --- | --- |
-| Giai đoạn 10 – Đánh giá AI | Chưa làm đủ bộ đánh giá của DESIGN mục 12: trợ lý mới có 15 câu mẫu, RAG mới có khung 10 câu trên văn bản giả, chưa có giáo viên chấm nhận xét. |
+| Giai đoạn 10 – Đánh giá AI | Đã có đủ bộ câu và script (D-123): trợ lý 50 câu, bảo mật 20 câu, 20 nhận xét kèm phiếu chấm, đánh giá nhập điểm từ ảnh. Chưa chạy với LLM thật, chưa có giáo viên chấm; RAG mới có khung 10 câu trên văn bản giả. |
+| Nhập điểm từ ảnh | Chưa thử với mô hình đọc ảnh thật và ảnh chụp sổ thật. Máy chủ không tự kiểm được vùng khoanh có lọt cột họ tên (D-122); dùng Ollama nếu không muốn ảnh rời máy chủ. |
 | Giai đoạn 11 – Bảo mật, triển khai, demo | Chưa có HTTPS, reverse proxy (giới hạn dung lượng tải lên thật), image triển khai, hàng đợi riêng cho job sinh nhận xét. |
 | Thông tư 22 | Quy tắc lấy từ nguồn thứ cấp; cách hiểu "nâng một mức" và "rèn luyện cả năm" cần đối chiếu văn bản gốc. |
 | Dữ liệu thật | Chưa thử tệp xuất thật của sổ điểm điện tử, văn bản quy định thật; mô hình ML huấn luyện trên dữ liệu giả lập. |

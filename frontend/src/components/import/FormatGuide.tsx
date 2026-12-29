@@ -4,6 +4,7 @@ import { fetchSubjectScores } from '../../api/analytics'
 import { fetchClassStudents } from '../../api/imports'
 import type { ConductPeriod, ImportKind } from '../../api/imports'
 import { Icon } from '../Icon'
+import { downloadCsv, slugClass } from './csv'
 import { PERIOD_LABELS } from './format'
 
 // Hướng dẫn cấu trúc tệp cho từng loại nhập, ngay trên ô chọn tệp. Nội dung khớp quy tắc của
@@ -138,26 +139,6 @@ const COMMON_RULES: ReactNode[] = [
 ]
 
 // --- Tệp mẫu ------------------------------------------------------------------------------------
-
-function csvCell(value: string): string {
-  return /[",\n;]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value
-}
-
-// CSV UTF-8 có BOM để Excel mở đúng tiếng Việt.
-function downloadCsv(fileName: string, headers: string[], rows: string[][]) {
-  const text = [headers, ...rows].map((row) => row.map(csvCell).join(',')).join('\r\n')
-  const blob = new Blob(['﻿', text], { type: 'text/csv;charset=utf-8' })
-  const url = URL.createObjectURL(blob)
-  const link = document.createElement('a')
-  link.href = url
-  link.download = fileName
-  link.click()
-  URL.revokeObjectURL(url)
-}
-
-function slugClass(name: string): string {
-  return name.replace(/[^A-Za-z0-9]+/g, '')
-}
 
 function TemplateButton({ label, build }: { label: string; build: () => Promise<void> }) {
   const [state, setState] = useState<'idle' | 'busy' | 'error'>('idle')
