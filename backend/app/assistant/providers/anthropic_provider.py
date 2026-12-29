@@ -5,6 +5,7 @@ khối `tool_use`, kết quả hàm là khối `tool_result` nằm trong MỘT m
 hàm.
 """
 
+import base64
 import logging
 from collections.abc import Sequence
 from typing import Any
@@ -25,7 +26,22 @@ def to_anthropic_messages(messages: Sequence[Message]) -> tuple[str, list[dict[s
         if message.role == "system":
             system_parts.append(message.content)
         elif message.role == "user":
-            result.append({"role": "user", "content": message.content})
+            if message.images:
+                content: list[dict[str, Any]] = [
+                    {
+                        "type": "image",
+                        "source": {
+                            "type": "base64",
+                            "media_type": image.media_type,
+                            "data": base64.b64encode(image.data).decode("ascii"),
+                        },
+                    }
+                    for image in message.images
+                ]
+                content.append({"type": "text", "text": message.content})
+                result.append({"role": "user", "content": content})
+            else:
+                result.append({"role": "user", "content": message.content})
         elif message.role == "assistant":
             blocks: list[dict[str, Any]] = []
             if message.content:

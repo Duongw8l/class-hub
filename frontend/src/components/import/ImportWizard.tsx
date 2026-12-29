@@ -2,16 +2,24 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ApiError } from '../../api/client'
-import { confirmImport, fetchMappingTemplates, uploadPreview } from '../../api/imports'
+import {
+  confirmImport,
+  fetchMappingTemplates,
+  uploadImagePreview,
+  uploadPreview,
+} from '../../api/imports'
 import type {
   ConductPeriod,
   ConfirmResult,
+  ImagePreviewRequest,
   ImportKind,
   ImportPreview,
   PreviewRequest,
 } from '../../api/imports'
 import { useAuth } from '../../auth/context'
 import { FilePicker } from './FilePicker'
+import { FormatGuide } from './FormatGuide'
+import { ImageImport } from './ImageImport'
 import { KIND_LABELS, PERIOD_LABELS } from './format'
 import { MappingEditor } from './MappingEditor'
 import type { MappingChoice } from './MappingEditor'
@@ -45,6 +53,9 @@ interface Settings {
   allowPartial: boolean
 }
 
+// Nguồn điểm: tệp Excel/CSV, hoặc ảnh chụp sổ điểm để AI đọc (D-122, chỉ khi nhập điểm).
+type Source = 'file' | 'image'
+
 const PERIODS: ConductPeriod[] = ['hk1', 'hk2', 'year']
 
 function errorText(error: unknown): string {
@@ -77,6 +88,7 @@ export function ImportWizard({
     allowPartial: false,
   })
   const [file, setFile] = useState<File | null>(null)
+  const [source, setSource] = useState<Source>('file')
   const [preview, setPreview] = useState<ImportPreview | null>(null)
   const [result, setResult] = useState<ConfirmResult | null>(null)
   const [onlyProblems, setOnlyProblems] = useState(false)
@@ -100,6 +112,16 @@ export function ImportWizard({
     onError: (caught) => setError(errorText(caught)),
   })
 
+  const imageMutation = useMutation({
+    mutationFn: uploadImagePreview,
+    onSuccess: (data) => {
+      setPreview(data)
+      setOnlyProblems(true) // xem ngay những dòng AI đọc ra lỗi hoặc cần chú ý
+      setError(null)
+    },
+    onError: (caught) => setError(errorText(caught)),
+  })
+
   const confirmMutation = useMutation({
     mutationFn: confirmImport,
     onSuccess: (data) => {
@@ -112,11 +134,12 @@ export function ImportWizard({
 
   function buildRequest(picked: File, current: Settings): PreviewRequest {
     const assessments = current.kind === 'assessments'
+    const bySubject = assessments || current.kind === 'lessons'
     return {
       classId,
       kind: current.kind,
       file: picked,
-      subjectId: assessments ? (current.subjectId ?? undefined) : undefined,
+      subjectId: bySubject ? (current.subjectId ?? undefined) : undefined,
       semester: assessments ? current.semester : undefined,
       period: current.kind === 'conduct' ? current.period : undefined,
       allowPartial: assessments && current.allowPartial,
@@ -125,6 +148,7 @@ export function ImportWizard({
 
   function reset(next?: Partial<Settings>) {
     setSettings((current) => ({ ...current, ...next }))
+    if (next?.kind && next.kind !== 'assessments') setSource('file')
     setFile(null)
     setPreview(null)
     setResult(null)
@@ -136,7 +160,26 @@ export function ImportWizard({
     const updated = { ...settings, ...next }
     setSettings(updated)
     setResult(null)
+    if (source === 'image') {
+      // Đọc ảnh tốn một lần gọi AI: không tự gửi lại, giáo viên bấm gửi lại khi sẵn sàng.
+      setPreview(null)
+      return
+    }
     if (file) previewMutation.mutate(buildRequest(file, updated))
+  }
+
+  function changeSource(next: Source) {
+    if (next === source) return
+    setSource(next)
+    setFile(null)
+    setPreview(null)
+    setResult(null)
+    setError(null)
+  }
+
+  function readImage(request: ImagePreviewRequest) {
+    setResult(null)
+    imageMutation.mutate(request)
   }
 
   function pickFile(picked: File) {
@@ -160,7 +203,8 @@ export function ImportWizard({
     previewMutation.mutate({ ...buildRequest(file, settings), mappingName: name })
   }
 
-  const busy = previewMutation.isPending || confirmMutation.isPending
+  const busy = previewMutation.isPending || imageMutation.isPending || confirmMutation.isPending
+  const fromImage = source === 'image' && settings.kind === 'assessments'
 
   if (result) {
     return (
@@ -191,7 +235,7 @@ export function ImportWizard({
               onClick={() => reset()}
               className="btn-primary"
             >
-              Nhập tệp khác
+              {fromImage ? 'Nhập ảnh khác' : 'Nhập tệp khác'}
             </button>
             <Link to={home.to} className="btn-secondary">
               {home.label}
@@ -244,6 +288,24 @@ export function ImportWizard({
           ))}
         </div>
 
+        {settings.kind === 'lessons' && (
+          <label className="block text-sm font-medium text-slate-700 sm:max-w-xs">
+            Môn
+            <select
+              value={settings.subjectId ?? ''}
+              disabled={busy}
+              onChange={(event) => changeSettings({ subjectId: Number(event.target.value) })}
+              className={selectClass()}
+            >
+              {subjects.map((subject) => (
+                <option key={subject.id} value={subject.id}>
+                  {subject.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+
         {settings.kind === 'assessments' && (
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block text-sm font-medium text-slate-700">
@@ -286,6 +348,29 @@ export function ImportWizard({
                 không bao giờ xoá điểm đã có.
               </span>
             </label>
+            <div role="group" aria-label="Nguồn điểm" className="flex flex-wrap gap-2 sm:col-span-2">
+              {(
+                [
+                  ['file', 'Từ tệp Excel / CSV'],
+                  ['image', 'Từ ảnh chụp sổ điểm (AI đọc)'],
+                ] as const
+              ).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={source === value}
+                  disabled={busy}
+                  onClick={() => changeSource(value)}
+                  className={`rounded-xl border px-3 py-1.5 text-sm font-medium transition-colors disabled:opacity-60 ${
+                    source === value
+                      ? 'border-brand-700 bg-tint text-brand-800'
+                      : 'border-slate-300 hover:bg-slate-100'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
           </div>
         )}
 
@@ -318,8 +403,39 @@ export function ImportWizard({
           </p>
         )}
 
-        <FilePicker file={file} onPick={pickFile} disabled={busy} />
+        {fromImage && settings.subjectId !== null ? (
+          <ImageImport
+            key={`${settings.subjectId}|${settings.semester}`}
+            classId={classId}
+            className={className}
+            subjectId={settings.subjectId}
+            subjectName={subjects.find((s) => s.id === settings.subjectId)?.name ?? null}
+            semester={settings.semester}
+            allowPartial={settings.allowPartial}
+            busy={busy}
+            onSubmit={readImage}
+          />
+        ) : (
+          <>
+            <FormatGuide
+              kind={settings.kind}
+              classId={classId}
+              className={className}
+              subjectId={settings.subjectId}
+              subjectName={subjects.find((s) => s.id === settings.subjectId)?.name ?? null}
+              semester={settings.semester}
+              period={settings.period}
+            />
 
+            <FilePicker file={file} onPick={pickFile} disabled={busy} />
+          </>
+        )}
+
+        {imageMutation.isPending && (
+          <p aria-live="polite" className="text-sm text-slate-600">
+            AI đang đọc vùng ảnh đã khoanh, thường mất 10 đến 40 giây…
+          </p>
+        )}
         {previewMutation.isPending && (
           <p aria-live="polite" className="text-sm text-slate-600">
             Đang đọc và kiểm tra tệp…
@@ -345,14 +461,16 @@ export function ImportWizard({
             </ul>
           )}
 
-          <MappingEditor
-            key={`${preview.file_name}|${preview.header_line}|${preview.fields.map((f) => f.column).join('|')}`}
-            preview={preview}
-            templates={templates.data ?? []}
-            pending={busy}
-            onApply={applyMapping}
-            onUseTemplate={applyTemplate}
-          />
+          {!fromImage && (
+            <MappingEditor
+              key={`${preview.file_name}|${preview.header_line}|${preview.fields.map((f) => f.column).join('|')}`}
+              preview={preview}
+              templates={templates.data ?? []}
+              pending={busy}
+              onApply={applyMapping}
+              onUseTemplate={applyTemplate}
+            />
+          )}
 
           {preview.missing_required.length === 0 && (
             <>
@@ -368,7 +486,7 @@ export function ImportWizard({
               </label>
 
               {shownRows.length > 0 ? (
-                <PreviewTable rows={shownRows} fields={preview.fields} />
+                <PreviewTable rows={shownRows} fields={preview.fields} showStt={fromImage} />
               ) : (
                 <p className="card p-4 text-sm text-slate-600">
                   Không có dòng nào để hiển thị.
@@ -384,8 +502,9 @@ export function ImportWizard({
               <div className="space-y-3 card p-4">
                 {preview.summary.error_rows > 0 && (
                   <p role="alert" className="text-sm text-red-700">
-                    Tệp còn {preview.summary.error_rows} dòng lỗi nên chưa thể nhập. Hãy sửa tệp rồi
-                    tải lại; khi còn lỗi hệ thống không ghi gì (kể cả các dòng đúng).
+                    {fromImage
+                      ? `Còn ${preview.summary.error_rows} dòng lỗi nên chưa thể nhập. Hãy chụp rõ hơn, khoanh lại hoặc bỏ chọn cột không có trong ảnh rồi gửi lại; khi còn lỗi hệ thống không ghi gì.`
+                      : `Tệp còn ${preview.summary.error_rows} dòng lỗi nên chưa thể nhập. Hãy sửa tệp rồi tải lại; khi còn lỗi hệ thống không ghi gì (kể cả các dòng đúng).`}
                   </p>
                 )}
                 {preview.can_confirm && !preview.summary.has_changes && (

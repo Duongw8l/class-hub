@@ -1,6 +1,6 @@
 # Tiến độ
 
-Cập nhật lần cuối: 2026-10-13 (Giai đoạn 9). Tên và thứ tự giai đoạn lấy từ bộ prompt [PROMPTS.md](PROMPTS.md).
+Cập nhật lần cuối: 2026-12-15 (nhập điểm từ ảnh, bộ đánh giá AI). Trước đó: 2026-10-13 (Giai đoạn 9). Tên và thứ tự giai đoạn lấy từ bộ prompt [PROMPTS.md](PROMPTS.md).
 
 ## Bảng 12 giai đoạn
 
@@ -19,7 +19,8 @@ Cập nhật lần cuối: 2026-10-13 (Giai đoạn 9). Tên và thứ tự giai
 | — | Giao diện v2 (thiết kế lại toàn bộ giao diện) | Xong, đã commit `479e486` (chưa thử ngoài Chrome; xem mục riêng) |
 | — | Chức năng Admin (tài khoản, năm học, lớp, phân công, nhập danh sách học sinh) | Xong, đã commit `2eb8947` và push (chưa thử với tệp thật của trường; xem mục cuối) |
 | — | Nhập giáo viên từ tệp (Admin tải Excel/CSV tạo nhiều tài khoản) | Xong (chưa commit; chạy thử thật trên API + DB; chưa thử trên trình duyệt; xem mục cuối) |
-| 10 | Đánh giá AI | Chưa làm |
+| 10 | Đánh giá AI | Một phần (D-123): đủ bộ câu và script theo DESIGN mục 12 (50 câu trợ lý, 20 câu bảo mật, 20 nhận xét kèm phiếu chấm, đánh giá nhập điểm từ ảnh); **chưa chạy với LLM thật, chưa có giáo viên chấm**; xem mục cuối |
+| — | Nhập điểm từ ảnh chụp sổ điểm (AI đọc ảnh) | Xong (D-122, chưa commit; test với LLM giả và chạy thử trên Chrome với mô hình giả; **chưa thử với mô hình đọc ảnh thật**; xem mục cuối) |
 | 11 | Bảo mật, triển khai, demo | Chưa làm |
 
 ## Giai đoạn 0: Khởi tạo dự án
@@ -629,3 +630,109 @@ Làm theo yêu cầu "BGH, GVCN, giáo viên nhập điểm xem lại được c
 | `pytest` toàn bộ back-end (1563 qua, 1 bỏ qua cần mô hình thật) | Đã chạy, qua |
 | `ruff check` + `ruff format`, `tsc -b`, `eslint` | Đã chạy, qua |
 | **Trình duyệt thật**: đăng nhập bằng mật khẩu tạm → đặt mật khẩu mới → vào ứng dụng | **Chưa kiểm** |
+
+## Sửa / nhập tay điểm (D-115)
+
+- Trang Bảng điểm: nút **Sửa** mỗi dòng (GVBM được phân công) mở popup sửa từng đầu điểm, bắt chọn lý do, kèm lịch sử; GVCN, BGH có nút **Lịch sử** (chỉ xem).
+- Mới: migration 17 (`a8c3e5f1d9b7`, bảng `assessment_changes`, hành động `edit_scores`), `app/imports/manual.py`, `manual_router.py`, `manual_schemas.py`; `frontend/src/api/scores.ts`, `components/scores/StudentScoresDialog.tsx`; test `tests/imports/test_manual_scores.py`.
+
+| Mục | Trạng thái |
+| --- | --- |
+| `alembic upgrade head` (migration 17) trên DB dev | Đã chạy |
+| `pytest` toàn bộ back-end (1590 qua, 1 bỏ qua cần mô hình thật) | Đã chạy, qua |
+| `ruff check` + `ruff format`, `tsc -b`, `eslint` | Đã chạy, qua |
+| **Trình duyệt thật**: sửa điểm, nhập bù, xem lịch sử | **Chưa kiểm** |
+
+## Lọc học sinh theo khoảng điểm (trang Bảng điểm)
+
+- Hàng nút lọc trên bảng điểm: Tất cả, Dưới 3,5, 3,5 đến dưới 5,0, 5,0 đến dưới 6,5, 6,5 đến dưới 8,0, Từ 8,0, Còn thiếu đầu điểm (môn nhận xét: Đạt, Chưa đạt, Còn thiếu); mỗi nút kèm số học sinh. Chọn xét theo ĐTB học kỳ đang xem hoặc ĐTB cả năm.
+- Ngưỡng lấy từ `thresholds` do API trả (bảng `settings`), cùng cách chia với biểu đồ phân bố; chỉ lọc hiển thị, ĐTB vẫn do server tính. Chỉ đổi front-end (`SubjectScoresPage.tsx`), không có API mới.
+- `tsc -b`, `eslint`: qua. Trình duyệt thật: **chưa kiểm**.
+
+## So sánh khối theo mọi môn (D-116)
+
+- Trang Khối (BGH), mục "Học kỳ I so với học kỳ II": có đủ 17 môn (trước chỉ 5 môn chung), môn lựa chọn chỉ so các lớp học môn đó, môn nhận xét so số học sinh Chưa đạt.
+- `pytest` analytics, reports, assistant (619 qua); `tsc -b`, `eslint` qua; API thật trên DB dev: khối 10 trả 17 môn. Trình duyệt thật: **chưa kiểm**.
+
+## Biểu đồ tỉ lệ cho BGH ở trang Khối (D-117)
+
+- Trang Khối: hàng thẻ tỉ lệ toàn khối; biểu đồ kết quả học tập có nút Tỉ lệ % / Số học sinh; mục mới "Tỉ lệ học sinh cần quan tâm theo lớp" (biểu đồ + bảng tô đậm), "Kết quả rèn luyện theo lớp", "Tỉ lệ đủ điều kiện lên lớp" (cả năm).
+- Mới: `frontend/src/components/grade/GradeInsights.tsx`; `ClassStackChart` trong `ClassLevelsChart.tsx`; `ClassOverviewOut.promotion`; test `test_grade_overview_adds_promotion_counts_for_the_whole_year_only`.
+- `pytest` analytics, assistant, reports (620 qua); `ruff`, `tsc -b`, `eslint` qua; API thật trên DB dev trả `promotion` khi xem cả năm. Trình duyệt thật: **chưa kiểm**.
+
+## Học sinh cần hỗ trợ cho GVBM (D-118)
+
+- Trang mới **Học sinh cần hỗ trợ** (`/support`, menu "Giảng dạy"); panel trên trang Bảng điểm; cột "Cần hỗ trợ" ở trang chủ; loại "Gợi ý điều chỉnh kế hoạch dạy học" (AI, bản nháp) ở trang Nhận xét & báo cáo và ngay trên trang mới.
+- Mới: `app/analytics/support.py`, `GET /classes/{id}/subjects/{sid}/support`, `GET /me/support`, `ReportType.TEACHING_PLAN` + migration 18 (`b2d7f4a9c6e1`), `prompts/teaching_plan_v1.vi.md`; front-end `pages/SupportPage.tsx`, `components/support/`. Test: `tests/analytics/test_support.py` (số liệu tính tay), phân quyền 4 vai trò trong `tests/analytics/test_api.py`, `tests/reports/test_api.py`, `tests/reports/test_export.py`.
+
+| Mục | Trạng thái |
+| --- | --- |
+| `alembic upgrade head` (migration 18) trên DB dev | Đã chạy |
+| `pytest` toàn bộ back-end (1621 qua, 1 bỏ qua cần mô hình thật) | Đã chạy, qua |
+| `ruff check` + `ruff format`, `tsc -b`, `eslint`, `vite build` | Đã chạy, qua |
+| API thật trên DB dev (`/me/support` của một GVBM Hoá: 11 lớp–môn, học kỳ II) | Đã chạy |
+| **Trình duyệt thật**: trang Học sinh cần hỗ trợ, panel Bảng điểm, trang chủ, sinh bản nháp AI | **Chưa kiểm** |
+
+## Dữ liệu rèn luyện giả lập 30 lớp
+
+- `data/samples/build_ren_luyen_30_lop.py` sinh 90 tệp (30 lớp × học kỳ I, II, cả năm) vào `data/samples/ren-luyen-30-lop/`; `load_ren_luyen_30_lop.py` nạp qua API với vai GVCN từng lớp. Không đổi mã ứng dụng hay schema.
+- Đã nạp vào DB dev (năm 2026-2027): 3.600 bản ghi, 0 lỗi; chạy lại không ghi trùng. Sau khi nạp, xét lên lớp cả năm không còn em nào "chưa đủ dữ liệu" (khối 10: 348 đủ, 52 không đủ; khối 11: 346 / 54; khối 12: 345 / 55).
+- Chưa có: điểm danh (bảng `attendance` đang trống), nên chỉ số nghỉ học trên dashboard đều là 0. Các lớp của năm 2016-2019 trong DB dev (dữ liệu thử) không được nạp.
+
+## Sửa / nhập tay rèn luyện (D-119)
+
+- Trang mới **Rèn luyện** của lớp (`/classes/:id/conduct`); lối vào từ dashboard lớp (panel Rèn luyện) và thẻ lớp chủ nhiệm ở trang chủ.
+- Mới: migration 19 (`c4e9a1f7b3d2`, bảng `conduct_changes`, hành động `view_class_conduct`, `edit_conduct`), `app/imports/conduct_manual.py`, `conduct_router.py`, `conduct_schemas.py`; `frontend/src/api/conduct.ts`, `pages/ConductPage.tsx`, `components/conduct/ConductDialog.tsx`; test `tests/imports/test_conduct_manual.py`.
+
+| Mục | Trạng thái |
+| --- | --- |
+| `alembic upgrade head` (migration 19) trên DB dev | Đã chạy |
+| `pytest` toàn bộ back-end (1646 qua, 1 bỏ qua cần mô hình thật) | Đã chạy, qua |
+| `ruff check` + `ruff format`, `tsc -b`, `eslint`, `vite build` | Đã chạy, qua |
+| **Trình duyệt thật**: trang Rèn luyện, sửa một em, cả năm theo học kỳ II, BGH chỉ xem | **Chưa kiểm** |
+
+## Hướng dẫn cấu trúc tệp ở trang Nhập dữ liệu
+
+- Trang Nhập dữ liệu có khung "Tệp … cần có những cột nào?" cho Rèn luyện, Điểm danh, Điểm (ngay trên ô chọn tệp, thu gọn được): bảng cột (bắt buộc / tuỳ chọn, giá trị hợp lệ, tên cột khác được nhận), ví dụ, quy tắc, và nút **tải tệp mẫu .csv có sẵn mã và họ tên học sinh của lớp** (điểm: đúng số cột thường xuyên của môn; môn nhận xét: cột "Nhận xét").
+- Nội dung khớp `backend/app/imports/columns.py` và `values.py`; đã thử đọc tiêu đề của ba tệp mẫu bằng chính hàm tự khớp cột của back-end: không thiếu cột nào. Chỉ đổi front-end (`components/import/FormatGuide.tsx`, `api/imports.ts`), không có API mới.
+- `tsc -b`, `eslint`, `vite build`: qua. Trình duyệt thật: **chưa kiểm**.
+
+## Điểm danh: lý do vắng, cử đi, theo tiết, đối chiếu (D-120)
+
+- Trang mới **Điểm danh** của lớp (`/classes/:id/attendance`, GVCN sửa, BGH xem) và **Điểm danh tiết học** của lớp–môn (`/classes/:id/subjects/:sid/lessons`, GVBM ghi; GVCN, BGH xem).
+- Mới: migration 20 (`d3dfd0412041`), `app/attendance/` (router, schemas, service), `analytics/attendance.absence_level`; front-end `api/attendance.ts`, `pages/AttendancePage.tsx`, `pages/LessonsPage.tsx`, `components/attendance/`. Test: `tests/attendance/test_attendance_api.py` (29), thêm test số tính tay trong `tests/analytics/test_attendance.py`.
+
+| Mục | Trạng thái |
+| --- | --- |
+| `alembic upgrade head` (migration 20) trên DB dev | Đã chạy |
+| `pytest` toàn bộ back-end (1684 qua, 1 bỏ qua cần mô hình thật) | Đã chạy, qua |
+| `ruff check`, `tsc -b`, `eslint`, `vite build` | Đã chạy, qua (`ruff format --check` báo 1 tệp có từ trước: `data/samples/build.py`) |
+| DB dev chưa có điểm danh (bảng trống): trang hiện "chưa có ngày nào" cho tới khi GVCN điểm danh hoặc nhập tệp | Ghi chú |
+| **Trình duyệt thật**: điểm danh ngày, cử đi, theo tiết, đối chiếu | **Chưa kiểm** |
+
+## Nhập điểm danh tiết từ tệp Excel dạng lưới (D-121)
+
+- Trang Nhập dữ liệu: loại mới **Điểm danh tiết** cho GVBM (chọn môn; tệp lưới mỗi em một dòng, mỗi tiết một cột "05/10 Tiết 2", ô trống / P / K / M), hướng dẫn và tệp mẫu; nút "Nhập từ tệp Excel" trên trang Điểm danh tiết học.
+- Mới: migration 21 (`e7b2c9d4f1a6`), `app/imports/lessons.py`; test `tests/imports/test_lesson_import.py` (29).
+
+| Mục | Trạng thái |
+| --- | --- |
+| `alembic upgrade head` (migration 21) trên DB dev | Đã chạy |
+| `pytest` toàn bộ back-end (1713 qua, 1 bỏ qua cần mô hình thật) | Đã chạy, qua |
+| `ruff check` + `ruff format`, `tsc -b`, `eslint`, `vite build` | Đã chạy, qua |
+| **Trình duyệt thật**: tải tệp mẫu, điền, nhập, xem sổ theo tiết | **Chưa kiểm** |
+
+## Nhập điểm từ ảnh chụp sổ điểm và bộ đánh giá AI (D-122, D-123)
+
+- **Nhập điểm từ ảnh:** trang Nhập dữ liệu → Điểm → "Từ ảnh chụp sổ điểm (AI đọc)". Chọn ảnh, khoanh vùng cột điểm (và STT nếu liền), chọn cột, gửi; AI chép số, bản xem trước như nhập tệp (STT, họ tên từ hệ thống, cũ → mới, ô AI không chắc chắn), xác nhận mới ghi. Cần `LLM_PROVIDER` (và `LLM_VISION_MODEL` với Ollama).
+- **Đánh giá AI:** `make eval-assistant` (50 câu), `make eval-security` (20 câu tấn công, mục tiêu 100%), `make eval-ocr` (trang giả lập hoặc `OCR_ARGS="--cases <thư mục ảnh thật>"`), `make eval-comments` rồi gửi `eval/out/nhan-xet/phieu-cham-nhan-xet.xlsx` cho 2–3 giáo viên, chấm xong `make eval-comments-score FILES="gv1.xlsx gv2.xlsx"`. `make eval` chạy lần lượt các bộ cần LLM.
+- Mới: `backend/app/imports/ocr.py`, `ocr_router.py`, `prompts/`; `Message.images` cho ba nhà cung cấp; `frontend/src/components/import/ImageImport.tsx`, `csv.ts`; `eval/security_questions.json`, `eval/comment_eval.py`, `eval/ocr_eval.py`. Test mới: `tests/imports/test_ocr.py` (32), `tests/imports/test_ocr_eval.py` (6), `tests/reports/test_comment_eval.py` (5); `tests/assistant/test_eval_answers.py` kiểm bộ 50 + 20 câu trên seed. Phụ thuộc mới ghim: `pillow==13.0.0`.
+
+| Mục | Trạng thái |
+| --- | --- |
+| `pytest` toàn bộ back-end (1758 qua, 1 bỏ qua cần mô hình thật) | Đã chạy, qua |
+| `ruff check`, `tsc -b`, `eslint`, `vite build` | Đã chạy, qua (`ruff format --check` vẫn báo 1 tệp có từ trước: `data/samples/build.py`) |
+| `--dry-run` của `assistant_eval.py` (cả hai bộ câu), `comment_eval.py`, `ocr_eval.py` trên DB dev | Đã chạy |
+| **Trình duyệt thật (Chrome headless)**: GVBM Toán 11A2 chọn ảnh, khoanh vùng, gửi, xem trước (2 điểm đổi, 1 lời nhắc ô không chắc), xác nhận | Đã kiểm, **với mô hình đọc ảnh giả** (trả điểm có sẵn trong DB) |
+| Đọc ảnh bằng mô hình thật (Claude, Gemini, Ollama), ảnh chụp sổ thật | **Chưa kiểm** |
+| Số liệu thật của 4 bộ đánh giá; giáo viên chấm 20 nhận xét | **Chưa có** (cần khoá API và giáo viên) |

@@ -1,7 +1,7 @@
 import { apiGet, apiPost, apiUpload } from './client'
 
 // Khớp schema của back-end (backend/app/imports/schemas.py).
-export type ImportKind = 'assessments' | 'attendance' | 'conduct' | 'roster'
+export type ImportKind = 'assessments' | 'attendance' | 'conduct' | 'roster' | 'lessons'
 export type ConductPeriod = 'hk1' | 'hk2' | 'year'
 export type RowStatus = 'ok' | 'warning' | 'error'
 export type RowAction = 'new' | 'changed' | 'unchanged'
@@ -118,4 +118,52 @@ export function fetchMappingTemplates(
   signal?: AbortSignal,
 ): Promise<MappingTemplate[]> {
   return apiGet<MappingTemplate[]>(`/imports/mappings?kind=${kind}`, signal)
+}
+
+// Danh sách học sinh của lớp (mã, họ tên) để dựng tệp mẫu có sẵn tên lớp. Back-end kiểm quyền xem
+// lớp như mọi endpoint khác.
+export interface ClassStudent {
+  id: number
+  student_code: string
+  full_name: string
+}
+
+export function fetchClassStudents(classId: number, signal?: AbortSignal) {
+  return apiGet<ClassStudent[]>(`/classes/${classId}/students`, signal)
+}
+
+// Nhập điểm từ ảnh chụp sổ điểm (D-122). Chỉ vùng khoanh (x, y, w, h theo tỉ lệ 0 đến 1 của ảnh)
+// được máy chủ cắt ra và gửi cho AI; kết quả là bản xem trước như nhập tệp, xác nhận bằng
+// confirmImport.
+export interface CropBox {
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
+export interface ImagePreviewRequest {
+  classId: number
+  subjectId: number
+  semester: number
+  image: File
+  crop: CropBox
+  columns: string[] // ví dụ ['stt', 'tx1', 'tx2', 'midterm', 'final'], trái sang phải
+  firstStt: number // khi vùng khoanh không có cột STT: STT của dòng đầu tiên
+  allowPartial: boolean
+}
+
+export function uploadImagePreview(request: ImagePreviewRequest): Promise<ImportPreview> {
+  const form = new FormData()
+  form.append('file', request.image)
+  form.append('subject_id', String(request.subjectId))
+  form.append('semester', String(request.semester))
+  form.append('crop', JSON.stringify(request.crop))
+  form.append('columns', JSON.stringify(request.columns))
+  if (!request.columns.includes('stt')) form.append('first_stt', String(request.firstStt))
+  if (request.allowPartial) form.append('allow_partial', 'true')
+  return apiUpload<ImportPreview>(
+    `/classes/${request.classId}/import/assessments/image`,
+    form,
+  )
 }

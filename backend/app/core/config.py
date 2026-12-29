@@ -42,6 +42,11 @@ class Settings(BaseSettings):
     llm_timeout_seconds: int = Field(default=60, ge=5, le=600)
     # Số câu hỏi tối đa mỗi phút cho mỗi tài khoản (DESIGN mục 10).
     assistant_rate_per_minute: int = Field(default=10, ge=1, le=600)
+    # Nhập điểm từ ảnh (D-122): mô hình đọc ảnh. Trống thì dùng LLM_MODEL (Anthropic, Gemini đọc
+    # được ảnh); với Ollama nên đặt một mô hình đọc ảnh như qwen2.5vl.
+    llm_vision_model: str = ""
+    # Số lần gửi ảnh tối đa mỗi phút cho mỗi tài khoản.
+    ocr_rate_per_minute: int = Field(default=6, ge=1, le=600)
     # Tên trường in ở đầu phiếu liên lạc và báo cáo PDF (Giai đoạn 9, D-107).
     school_name: str = DEFAULT_SCHOOL_NAME
     # Để trống (kể cả EMBEDDING_MODEL= trong .env) thì dùng bge-m3 (D-076).
